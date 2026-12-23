@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Прокат фильмов «Лента»</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 16px; }
+  label { display: block; margin-top: 8px; }
+  input { width: 100%; padding: 6px; box-sizing: border-box; }
+  button { margin-top: 10px; padding: 8px 12px; }
+  #result { margin-top: 10px; font-weight: bold; }
+  #history { margin-top: 16px; white-space: pre-wrap; }
+  #version { margin-top: 16px; color: gray; font-size: 12px; }
+</style>
+</head>
+<body>
+  <h3>Прокат фильмов «Лента»</h3>
+
+  <label>Фильм:</label>
+  <input id="film" type="text">
+
+  <label>Сеансы:</label>
+  <input id="sessions" type="text">
+
+  <label>Сотрудник:</label>
+  <input id="employee" type="text">
+
+  <button onclick="calculate()">Рассчитать</button>
+  <button onclick="clearHistory()">Очистить</button>
+
+  <div id="result"></div>
+  <div id="history"></div>
+  <div id="version">v0.2.0_dev</div>
+
+<script>
+  const RATES = {
+    "Премьера": 12000,
+    "Повтор": 7000,
+    "Документальный": 4000,
+    "Детский": 5000,
+    "Ночной": 8000
+  };
+
+  function calculate() {
+    const film = document.getElementById("film").value.trim();
+    const sessionsStr = document.getElementById("sessions").value.trim();
+    const employee = document.getElementById("employee").value.trim();
+
+    const price = RATES[film];
+    if (price === undefined) {
+      document.getElementById("result").textContent = "Ввод не принят";
+      return;
+    }
+
+    const sessions = Number(sessionsStr);
+    if (!Number.isInteger(sessions) || sessions <= 0) {
+      document.getElementById("result").textContent = "Ввод не принят";
+      return;
+    }
+
+    const total = sessions * price;
+    const phrase = "Начисление проката: " + total;
+    document.getElementById("result").textContent = phrase;
+
+    const now = new Date();
+    const time = now.getHours().toString().padStart(2, "0") + ":" +
+                 now.getMinutes().toString().padStart(2, "0");
+
+    let line;
+    if (employee === "") {
+      line = time + ", " + film + ", " + sessionsStr + " - " + phrase;
+    } else {
+      line = time + ", " + employee + ", " + film + ", " + sessionsStr + " - " + phrase;
+    }
+
+    const history = document.getElementById("history");
+    history.textContent += line + "\n";
+  }
+
+  function clearHistory() {
+    document.getElementById("history").textContent = "";
+    document.getElementById("result").textContent = "История пуста";
+  }
+</script>
+</body>
+</html>
