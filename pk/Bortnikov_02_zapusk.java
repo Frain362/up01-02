@@ -4,12 +4,14 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.image.BufferedImage;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
-import java.util.Timer;
-import java.util.TimerTask;
+import java.util.Map;
 
 import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 
@@ -28,7 +30,9 @@ public class Bortnikov_02_zapusk extends JFrame {
 
     private List<String> qrParts = new ArrayList<>();
     private int qrIndex = 0;
-    private Timer qrTimer;
+
+    private JButton prevButton;
+    private JButton nextButton;
 
     public Bortnikov_02_zapusk() {
         setTitle("Прокат фильмов «Лента»");
@@ -60,22 +64,26 @@ public class Bortnikov_02_zapusk extends JFrame {
         JButton calcButton = new JButton("Рассчитать");
         JButton clearButton = new JButton("Очистить");
         JButton transferButton = new JButton("Передать на телефон");
+        prevButton = new JButton("◀ Назад");
+        nextButton = new JButton("Далее ▶");
+        prevButton.setEnabled(false);
+        nextButton.setEnabled(false);
+
         buttonPanel.add(calcButton);
         buttonPanel.add(clearButton);
         buttonPanel.add(transferButton);
+        buttonPanel.add(prevButton);
+        buttonPanel.add(nextButton);
 
         add(formPanel, BorderLayout.NORTH);
         add(buttonPanel, BorderLayout.CENTER);
 
-        // История
         historyArea = new JTextArea();
         historyArea.setEditable(false);
         JScrollPane scrollPane = new JScrollPane(historyArea);
         scrollPane.setPreferredSize(new Dimension(460, 150));
         add(scrollPane, BorderLayout.SOUTH);
 
-        // QR-панель (по центру/справа) — добавим отдельным окном при передаче,
-        // но чтобы было видно на форме, разместим в центре
         JPanel qrPanel = new JPanel(new BorderLayout());
         qrLabel = new JLabel("", SwingConstants.CENTER);
         qrCaption = new JLabel("", SwingConstants.CENTER);
@@ -122,13 +130,32 @@ public class Bortnikov_02_zapusk extends JFrame {
             }
         });
 
+        prevButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (qrParts.isEmpty()) return;
+                qrIndex = (qrIndex - 1 + qrParts.size()) % qrParts.size();
+                showQr(qrParts.get(qrIndex));
+            }
+        });
+
+        nextButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (qrParts.isEmpty()) return;
+                qrIndex = (qrIndex + 1) % qrParts.size();
+                showQr(qrParts.get(qrIndex));
+            }
+        });
+
         setVisible(true);
     }
 
     private void loadHistory() {
         File f = new File(HISTORY_FILE);
         if (!f.exists()) return;
-        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
             String line;
             while ((line = br.readLine()) != null) {
                 historyArea.append(line + "\n");
@@ -137,7 +164,8 @@ public class Bortnikov_02_zapusk extends JFrame {
     }
 
     private void clearHistoryFile() {
-        try (PrintWriter pw = new PrintWriter(new FileWriter(HISTORY_FILE))) {
+        try (PrintWriter pw = new PrintWriter(
+                new OutputStreamWriter(new FileOutputStream(HISTORY_FILE), StandardCharsets.UTF_8))) {
             pw.print("");
         } catch (IOException e) { }
     }
@@ -146,7 +174,8 @@ public class Bortnikov_02_zapusk extends JFrame {
         List<String> lines = new ArrayList<>();
         File f = new File(fileName);
         if (!f.exists()) return lines;
-        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
             String line;
             while ((line = br.readLine()) != null) lines.add(line);
         } catch (IOException e) { }
@@ -160,7 +189,7 @@ public class Bortnikov_02_zapusk extends JFrame {
         List<String> journal = readLines(JOURNAL_FILE);
 
         int total = history.size() + journal.size();
-        qrParts.add("START:" + total); // начало
+        qrParts.add("START:" + total);
 
         int n = 0;
         for (String h : history) {
@@ -171,29 +200,23 @@ public class Bortnikov_02_zapusk extends JFrame {
             n++;
             qrParts.add("PART:" + n + ":" + total + ":" + j);
         }
-        qrParts.add("END"); // конец
+        qrParts.add("END");
 
         qrIndex = 0;
-        if (qrTimer != null) qrTimer.cancel();
-        qrTimer = new Timer();
-        qrTimer.schedule(new TimerTask() {
-            @Override
-            public void run() {
-                SwingUtilities.invokeLater(new Runnable() {
-                    @Override
-                    public void run() {
-                        showQr(qrParts.get(qrIndex));
-                        qrIndex = (qrIndex + 1) % qrParts.size();
-                    }
-                });
-            }
-        }, 0, 2000);
+        prevButton.setEnabled(true);
+        nextButton.setEnabled(true);
+        showQr(qrParts.get(qrIndex));
     }
 
     private void showQr(String text) {
         try {
             QRCodeWriter writer = new QRCodeWriter();
-            BitMatrix matrix = writer.encode(text, BarcodeFormat.QR_CODE, 300, 300);
+
+            // Явно указываем UTF-8, чтобы кириллица не превращалась в "?"
+            Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
+            hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
+
+            BitMatrix matrix = writer.encode(text, BarcodeFormat.QR_CODE, 300, 300, hints);
             BufferedImage img = new BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB);
             for (int x = 0; x < 300; x++) {
                 for (int y = 0; y < 300; y++) {

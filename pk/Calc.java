@@ -1,12 +1,15 @@
-import java.io.FileWriter;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 
 public class Calc {
+
     public static final Map<String, Integer> PRICE = new HashMap<>();
 
     static {
@@ -31,7 +34,6 @@ public class Calc {
         } catch (NumberFormatException e) {
             return null;
         }
-
         if (sessions <= 0) return null;
 
         int total = sessions * price;
@@ -40,7 +42,6 @@ public class Calc {
 
     public static String record(String film, String sessionsStr, String resultPhrase, String employee) {
         String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
-
         if (employee == null) employee = "";
         employee = employee.trim();
 
@@ -51,26 +52,23 @@ public class Calc {
             line = time + ", " + employee + ", " + film + ", " + sessionsStr + " - " + resultPhrase;
         }
 
-        try (PrintWriter pw = new PrintWriter(new FileWriter("history.txt", true))) {
-            pw.println(line);
-        } catch (IOException e) { }
-
-        try (PrintWriter pw = new PrintWriter(new FileWriter("journal.txt", true))) {
-            pw.println("[INFO] " + line);
-        } catch (IOException e) { }
-
+        append("history.txt", line);
+        append("journal.txt", "[INFO] " + line);
         return line;
     }
 
     public static void recordError() {
-        try (PrintWriter pw = new PrintWriter(new FileWriter("journal.txt", true))) {
-            pw.println("[ERROR] Ввод не принят");
-        } catch (IOException e) { }
+        append("journal.txt", "[ERROR] Ввод не принят");
     }
 
     public static void recordClear() {
-        try (PrintWriter pw = new PrintWriter(new FileWriter("journal.txt", true))) {
-            pw.println("[INFO] Очистка истории");
+        append("journal.txt", "[INFO] Очистка истории");
+    }
+
+    private static void append(String fileName, String line) {
+        try (PrintWriter pw = new PrintWriter(
+                new OutputStreamWriter(new FileOutputStream(fileName, true), StandardCharsets.UTF_8))) {
+            pw.println(line);
         } catch (IOException e) { }
     }
 }
